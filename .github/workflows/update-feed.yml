@@ -1,0 +1,57 @@
+name: update-feed
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_push:
+        description: "Send one test FCM message"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/update-feed.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: update-feed
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      HAS_FCM: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test
+        run: cd backend && python -m unittest -q test_backend
+      - name: Load previous feed
+        run: |
+          mkdir -p site/docs
+          if git fetch --depth=1 origin feed; then
+            git archive FETCH_HEAD docs | tar -x -C site
+          fi
+      - name: Aggregate
+        run: python backend/aggregator.py --out site/docs
+      - name: Install FCM SDK
+        if: env.HAS_FCM == 'true'
+        run: pip install -q -r backend/requirements.txt
+      - name: Send alerts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        continue-on-error: ${{ !inputs.test_push }}
+        run: python backend/fcm_sender.py --out site/docs ${{ inputs.test_push && '--test' || '' }}
+      - name: Publish (single-commit "feed" branch, so history does not grow)
+        run: |
+          [ -f site/docs/version.json ] || echo '{"versionCode":0,"versionName":"","apkUrl":""}' > site/docs/version.json
+          touch site/.nojekyll
+          cd site
+          git init -q -b feed
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A
+          git commit -qm "feed update"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" feed
