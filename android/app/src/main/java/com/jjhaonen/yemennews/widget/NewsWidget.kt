@@ -27,6 +27,9 @@ import com.jjhaonen.yemennews.MainActivity
 import com.jjhaonen.yemennews.alerts.EXTRA_ARTICLE_ID
 import com.jjhaonen.yemennews.domain.regionName
 import kotlinx.coroutines.flow.first
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class NewsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -36,10 +39,15 @@ class NewsWidget : GlanceAppWidget() {
         val hot = repository.stats.first().take(3).joinToString(" • ") { "${regionName(it.regionId)} ${it.count}" }
         val white = ColorProvider(Color.White)
         val line = TextStyle(color = white, fontSize = 13.sp, textAlign = TextAlign.Right)
+        // An absolute time stays true even when the widget is not redrawn.
+        val stamp = repository.feedUpdatedAt.takeIf { it > 0 }
+            ?.let { "النشرة: " + SimpleDateFormat("d/M HH:mm", Locale.US).format(Date(it)) }
+            ?: "وقت النشرة غير معروف"
         provideContent {
             Column(GlanceModifier.fillMaxSize().background(Color(0xFF0E4D64)).padding(12.dp)) {
                 val title = if (top.any { it.breaking }) "عاجل" else "آخر الأخبار"
                 Text(title, GlanceModifier.fillMaxWidth(), TextStyle(color = ColorProvider(Color(0xFFFFB300)), fontWeight = FontWeight.Bold, textAlign = TextAlign.Right))
+                Text(stamp, GlanceModifier.fillMaxWidth(), TextStyle(color = white, fontSize = 11.sp, textAlign = TextAlign.Right))
                 if (top.isEmpty()) Text("افتح التطبيق لتحميل الأخبار", GlanceModifier.fillMaxWidth(), line)
                 top.forEach { article ->
                     val open = Intent(context, MainActivity::class.java)

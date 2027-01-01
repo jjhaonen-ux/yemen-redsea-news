@@ -13,7 +13,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class SyncState(val loading: Boolean = false, val failed: Boolean = false, val lastSync: Long = 0L)
+data class SyncState(
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+    val feedUpdatedAt: Long = 0L,
+    val checkedAt: Long = 0L,
+)
 
 class NewsViewModel(private val repository: FeedRepository, private val store: SettingsStore) : ViewModel() {
     val articles = repository.articles.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -21,7 +26,7 @@ class NewsViewModel(private val repository: FeedRepository, private val store: S
     val stats = repository.stats.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val settings = store.settings
 
-    private val _sync = MutableStateFlow(SyncState(lastSync = repository.lastSync))
+    private val _sync = MutableStateFlow(SyncState(feedUpdatedAt = repository.feedUpdatedAt, checkedAt = repository.checkedAt))
     val sync = _sync.asStateFlow()
 
     private val _update = MutableStateFlow<Update?>(null)
@@ -37,7 +42,7 @@ class NewsViewModel(private val repository: FeedRepository, private val store: S
         _sync.value = _sync.value.copy(loading = true)
         viewModelScope.launch {
             val ok = repository.refresh()
-            _sync.value = SyncState(failed = !ok, lastSync = repository.lastSync)
+            _sync.value = SyncState(failed = !ok, feedUpdatedAt = repository.feedUpdatedAt, checkedAt = repository.checkedAt)
         }
     }
 

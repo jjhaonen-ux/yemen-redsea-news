@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jjhaonen.yemennews.domain.Filter
+import com.jjhaonen.yemennews.domain.Freshness
+import com.jjhaonen.yemennews.domain.freshness
 import com.jjhaonen.yemennews.domain.REGIONS
 import com.jjhaonen.yemennews.domain.applyFilter
 import com.jjhaonen.yemennews.domain.regionName
@@ -96,17 +98,7 @@ fun HomeScreen(
                 }
             }
         }
-        val updated = if (sync.lastSync > 0) "آخر تحديث ${relativeTime(sync.lastSync)}" else "لم يتم التحديث بعد"
-        Text(
-            when {
-                !sync.failed -> updated
-                sync.lastSync > 0 -> "لا يوجد اتصال، تعرض الأخبار المحفوظة. $updated"
-                else -> "تعذر الاتصال. اسحب للتحديث."
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = if (sync.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
+        SyncStatus(sync)
         NoticeBanners(viewModel)
         PullToRefreshBox(isRefreshing = sync.loading, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
@@ -121,5 +113,34 @@ fun HomeScreen(
                 items(shown, key = { it.id }) { ArticleCard(it, !settings.dataSaver) { onOpen(it.id) } }
             }
         }
+    }
+}
+
+/** The age of the news comes from the feed itself; the connection time is shown apart from it. */
+@Composable
+private fun SyncStatus(sync: SyncState) {
+    val now = minuteClock()
+    val state = freshness(sync.feedUpdatedAt, now)
+    val news = when (state) {
+        Freshness.UNKNOWN -> "تنبيه: وقت تحديث الأخبار غير معروف"
+        Freshness.STALE -> "تنبيه: الأخبار قديمة، آخر تحديث للنشرة ${relativeTime(sync.feedUpdatedAt, now)}"
+        Freshness.FRESH -> "تحديث النشرة ${relativeTime(sync.feedUpdatedAt, now)}"
+    }
+    val link = when {
+        sync.failed -> "لا يوجد اتصال، تعرض الأخبار المحفوظة. اسحب للمحاولة."
+        sync.checkedAt > 0 -> "آخر اتصال بالخادم ${relativeTime(sync.checkedAt, now)}"
+        else -> "لم يتم الاتصال بعد"
+    }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            news,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (state == Freshness.FRESH) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error,
+        )
+        Text(
+            link,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (sync.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+        )
     }
 }

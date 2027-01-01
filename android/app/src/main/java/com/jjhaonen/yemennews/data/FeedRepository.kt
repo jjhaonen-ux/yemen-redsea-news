@@ -1,6 +1,7 @@
 package com.jjhaonen.yemennews.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import com.jjhaonen.yemennews.BuildConfig
 import com.jjhaonen.yemennews.domain.Article
@@ -13,13 +14,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 @Serializable
@@ -48,14 +45,6 @@ data class ArticleDto(
 @Serializable
 data class Update(val versionCode: Int = 0, val versionName: String = "", val apkUrl: String = "")
 
-private val json = Json { ignoreUnknownKeys = true }
-
-private fun parseTime(value: String): Long = runCatching {
-    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-        .apply { timeZone = TimeZone.getTimeZone("UTC") }
-        .parse(value)!!.time
-}.getOrDefault(0L)
-
 private fun ArticleDto.toEntity() = ArticleEntity(
     id, title, summary, source, url, image, parseTime(publishedAt), regionId, regionName,
     category, urgency == "breaking", json.encodeToString(related),
@@ -83,6 +72,8 @@ class FeedRepository(context: Context, database: AppDatabase, private val onChan
     private val dao = database.feedDao()
     private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
     private val client = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+    private val store = PrefsSyncStore(prefs)
+    private val sync = FeedSync(client, BuildConfig.FEED_URL, store)
 
     val articles: Flow<List<Article>> = dao.articles().map { list -> list.map { it.toDomain() } }
     val stats: Flow<List<RegionStat>> = dao.stats().map { list -> list.map { RegionStat(it.regionId, it.count) } }
@@ -125,28 +116,22 @@ class FeedRepository(context: Context, database: AppDatabase, private val onChan
         }
     }
 
-    val lastSync: Long get() = prefs.getLong("last_sync", 0L)
+    val feedUpdatedAt: Long get() = store.feedUpdatedAt
+    val checkedAt: Long get() = store.checkedAt
 
     /** Downloads feed.json only when it changed (ETag). Returns false when offline or on a bad reply. */
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(BuildConfig.FEED_URL).apply {
-            prefs.getString("etag", null)?.let { header("If-None-Match", it) }
-        }.build()
+        var changed = false
         try {
-            client.newCall(request).execute().use { response ->
-                if (response.code != 304) {
-                    if (!response.isSuccessful) return@withContext false
-                    val feed = json.decodeFromString<FeedDto>(response.body!!.string())
-                    dao.save(
-                        feed.articles.map { it.toEntity() },
-                        feed.stats.map { RegionStatEntity(it.key, it.value) },
-                    )
-                    prefs.edit().putString("etag", response.header("ETag")).apply()
-                    onChanged()
-                }
-                prefs.edit().putLong("last_sync", System.currentTimeMillis()).apply()
-                true
+            sync.run { feed ->
+                dao.save(
+                    feed.articles.map { it.toEntity() },
+                    feed.stats.map { RegionStatEntity(it.key, it.value) },
+                )
+                changed = true
             }
+            if (changed) onChanged()
+            true
         } catch (e: IOException) {
             Log.w("Feed", "refresh failed", e)
             false
@@ -155,4 +140,16 @@ class FeedRepository(context: Context, database: AppDatabase, private val onChan
             false // malformed JSON
         }
     }
+}
+
+private class PrefsSyncStore(private val prefs: SharedPreferences) : SyncStore {
+    override var etag: String?
+        get() = prefs.getString("etag", null)
+        set(value) = prefs.edit().putString("etag", value).apply()
+    override var feedUpdatedAt: Long
+        get() = prefs.getLong("feed_updated_at", 0L)
+        set(value) = prefs.edit().putLong("feed_updated_at", value).apply()
+    override var checkedAt: Long
+        get() = prefs.getLong("checked_at", 0L)
+        set(value) = prefs.edit().putLong("checked_at", value).apply()
 }

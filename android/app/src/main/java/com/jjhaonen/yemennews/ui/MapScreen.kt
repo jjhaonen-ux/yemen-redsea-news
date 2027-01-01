@@ -48,7 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jjhaonen.yemennews.R
+import com.jjhaonen.yemennews.domain.Freshness
 import com.jjhaonen.yemennews.domain.MapData
+import com.jjhaonen.yemennews.domain.freshness
+import com.jjhaonen.yemennews.domain.relativeTime
 import com.jjhaonen.yemennews.domain.MapShape
 import com.jjhaonen.yemennews.domain.hitTest
 import com.jjhaonen.yemennews.domain.lastDay
@@ -91,7 +94,10 @@ fun MapScreen(
         val text = context.resources.openRawResource(R.raw.yemen_map).bufferedReader().use { it.readText() }
         Json.decodeFromString<MapData>(text).regions
     }
-    val reference = if (sync.lastSync > 0) sync.lastSync else System.currentTimeMillis()
+    val now = minuteClock()
+    val state = freshness(sync.feedUpdatedAt, now)
+    // Count the 24 hours before the feed was built, and say so when that is not "now".
+    val reference = if (state == Freshness.UNKNOWN) now else sync.feedUpdatedAt
     val byRegion = remember(articles, reference) { lastDay(articles, reference) }
     var selected by remember { mutableStateOf<String?>(null) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -103,7 +109,18 @@ fun MapScreen(
     val currentShapes by rememberUpdatedState(shapes)
 
     Column(modifier) {
-        TopAppBar(title = { Text("خريطة آخر 24 ساعة") })
+        TopAppBar(title = { Text(if (state == Freshness.FRESH) "خريطة آخر 24 ساعة" else "خريطة الأخبار المحفوظة") })
+        val age = when (state) {
+            Freshness.UNKNOWN -> "تنبيه: وقت تحديث الأخبار غير معروف، وقد لا يكون العدّ دقيقاً."
+            Freshness.STALE -> "تنبيه: العدّ لـ24 ساعة قبل آخر نشرة، وهي ${relativeTime(sync.feedUpdatedAt, now)}."
+            Freshness.FRESH -> "تحديث النشرة ${relativeTime(sync.feedUpdatedAt, now)}"
+        }
+        Text(
+            age,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (state == Freshness.FRESH) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        )
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Legend(QUIET, "هادئ")
             Legend(MEDIUM, "من 1 إلى 4")
@@ -177,7 +194,8 @@ fun MapScreen(
         val news = byRegion[id].orEmpty()
         ModalBottomSheet(onDismissRequest = { selected = null }) {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Text("${regionName(id)}: ${news.size} خلال 24 ساعة", style = MaterialTheme.typography.titleLarge) }
+                item { Text(
+                    "${regionName(id)}: ${news.size} " + if (state == Freshness.FRESH) "خلال 24 ساعة" else "في آخر نشرة محفوظة", style = MaterialTheme.typography.titleLarge) }
                 item {
                     Button({ selected = null; onAllNews(id) }, Modifier.fillMaxWidth()) { Text("فتح كل أخبار المنطقة") }
                 }
