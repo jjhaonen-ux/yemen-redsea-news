@@ -1,0 +1,103 @@
+package com.jjhaonen.yemennews.data
+
+import android.content.Context
+import com.jjhaonen.yemennews.BuildConfig
+import com.jjhaonen.yemennews.domain.Article
+import com.jjhaonen.yemennews.domain.RegionStat
+import com.jjhaonen.yemennews.domain.RelatedSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+
+@Serializable
+data class FeedDto(
+    @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("region_stats_24h") val stats: Map<String, Int> = emptyMap(),
+    val articles: List<ArticleDto> = emptyList(),
+)
+
+@Serializable
+data class ArticleDto(
+    val id: String,
+    val title: String,
+    val summary: String = "",
+    val source: String = "",
+    val url: String,
+    val image: String = "",
+    @SerialName("published_at") val publishedAt: String,
+    @SerialName("region_id") val regionId: String = "",
+    @SerialName("region_name") val regionName: String = "",
+    val category: String = "",
+    val urgency: String = "normal",
+    @SerialName("related_sources") val related: List<RelatedSource> = emptyList(),
+)
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun parseTime(value: String): Long = runCatching {
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .parse(value)!!.time
+}.getOrDefault(0L)
+
+private fun ArticleDto.toEntity() = ArticleEntity(
+    id, title, summary, source, url, image, parseTime(publishedAt), regionId, regionName,
+    category, urgency == "breaking", json.encodeToString(related),
+)
+
+private fun related(value: String): List<RelatedSource> =
+    runCatching { json.decodeFromString<List<RelatedSource>>(value) }.getOrDefault(emptyList())
+
+private fun ArticleEntity.toDomain() = Article(
+    id, title, summary, source, url, image, publishedAt, regionId, regionName, category, breaking,
+    related(relatedJson),
+)
+
+class FeedRepository(context: Context, database: AppDatabase) {
+    private val dao = database.feedDao()
+    private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
+    private val client = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+
+    val articles: Flow<List<Article>> = dao.articles().map { list -> list.map { it.toDomain() } }
+    val stats: Flow<List<RegionStat>> = dao.stats().map { list -> list.map { RegionStat(it.regionId, it.count) } }
+
+    val lastSync: Long get() = prefs.getLong("last_sync", 0L)
+
+    /** Downloads feed.json only when it changed (ETag). Returns false when offline or on a bad reply. */
+    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(BuildConfig.FEED_URL).apply {
+            prefs.getString("etag", null)?.let { header("If-None-Match", it) }
+        }.build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.code != 304) {
+                    if (!response.isSuccessful) return@withContext false
+                    val feed = json.decodeFromString<FeedDto>(response.body!!.string())
+                    dao.save(
+                        feed.articles.map { it.toEntity() },
+                        feed.stats.map { RegionStatEntity(it.key, it.value) },
+                    )
+                    prefs.edit().putString("etag", response.header("ETag")).apply()
+                }
+                prefs.edit().putLong("last_sync", System.currentTimeMillis()).apply()
+                true
+            }
+        } catch (e: IOException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            false // malformed JSON
+        }
+    }
+}
