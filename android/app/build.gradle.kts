@@ -15,12 +15,21 @@ android {
         applicationId = "com.jjhaonen.yemennews"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.5.0"
+        // Release builds take both from the git tag.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 4
+        versionName = System.getenv("VERSION_NAME") ?: "0.5.0"
         resourceConfigurations += listOf("ar", "en")
         buildConfigField("String", "FEED_URL", "\"https://jjhaonen-ux.github.io/yemen-redsea-news/feed.json\"")
     }
     signingConfigs {
+        create("release") {
+            System.getenv("RELEASE_KEYSTORE")?.let {
+                storeFile = file(it)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = "release"
+                keyPassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            }
+        }
         // A fixed debug key (from a secret) lets each new test APK install over the previous one.
         getByName("debug") {
             System.getenv("DEBUG_KEYSTORE")?.takeIf { file(it).exists() }?.let {
@@ -29,6 +38,14 @@ android {
                 keyAlias = "debug"
                 keyPassword = System.getenv("DEBUG_KEYSTORE_PASSWORD")
             }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
