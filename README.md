@@ -3,8 +3,8 @@
 تطبيق أندرويد خفيف لأخبار اليمن والبحر الأحمر العسكرية والأمنية، بتكلفة تشغيل صفرية.
 
 - `backend/` مجمّع الأخبار (`aggregator.py`) ومرسل الإشعارات (`fcm_sender.py`)
-- البيانات المنشورة: https://jjhaonen-ux.github.io/yemen-redsea-news/docs/feed.json
-- حالة المصادر: https://jjhaonen-ux.github.io/yemen-redsea-news/docs/status.json
+- البيانات المنشورة: https://jjhaonen-ux.github.io/yemen-redsea-news/feed.json
+- حالة المصادر: https://jjhaonen-ux.github.io/yemen-redsea-news/status.json
 
 ## إعداد Firebase (مرة واحدة)
 

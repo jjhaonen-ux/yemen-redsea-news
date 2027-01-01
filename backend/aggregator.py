@@ -152,7 +152,7 @@ def fetch(source):
     try:
         url = urllib.parse.quote(source["url"], safe=":/?&=#%+,")
         req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as res:
+        with urllib.request.urlopen(req, timeout=source.get("timeout", TIMEOUT)) as res:
             data = res.read(MAX_BYTES)
         items = (parse_gdelt if source.get("type") == "gdelt" else parse_rss)(data, source)
         status.update(ok=True, items=len(items))
