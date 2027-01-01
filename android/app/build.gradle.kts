@@ -15,8 +15,8 @@ android {
         applicationId = "com.jjhaonen.yemennews"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.4.0"
         resourceConfigurations += listOf("ar", "en")
         buildConfigField("String", "FEED_URL", "\"https://jjhaonen-ux.github.io/yemen-redsea-news/feed.json\"")
     }

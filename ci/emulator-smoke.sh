@@ -17,6 +17,10 @@ python3 ci/ui.py "البحر الأحمر"; shot 02-redsea-filter
 python3 ci/ui.py "الكل"
 adb shell input tap 540 900; sleep 4; shot 03-detail
 python3 ci/ui.py "حفظ"; adb shell input keyevent BACK; sleep 2
+python3 ci/ui.py "الخريطة"; shot 08-map
+# Tap near the middle of the map to open a region sheet.
+adb shell input tap 470 1250; sleep 4; shot 09-map-sheet
+adb shell input keyevent BACK; sleep 2
 python3 ci/ui.py "المحفوظات"; shot 04-saved
 python3 ci/ui.py "الإعدادات"; shot 05-settings
 python3 ci/ui.py "داكن"; python3 ci/ui.py "الأخبار"; shot 06-dark

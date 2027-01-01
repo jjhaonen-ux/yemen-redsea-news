@@ -20,6 +20,7 @@ import com.jjhaonen.yemennews.R
 
 enum class Tab(val label: String, val icon: Int) {
     NEWS("الأخبار", R.drawable.ic_news),
+    MAP("الخريطة", R.drawable.ic_map),
     SEARCH("البحث", R.drawable.ic_search),
     SAVED("المحفوظات", R.drawable.ic_bookmark),
     SETTINGS("الإعدادات", R.drawable.ic_settings),
@@ -29,6 +30,7 @@ enum class Tab(val label: String, val icon: Int) {
 fun AppRoot(viewModel: NewsViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.NEWS) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var regionRequest by rememberSaveable { mutableStateOf<String?>(null) }
     val holder = rememberSaveableStateHolder()
 
     val id = openId
@@ -57,7 +59,8 @@ fun AppRoot(viewModel: NewsViewModel) {
         holder.SaveableStateProvider(tab.name) {
             val modifier = Modifier.padding(bottom = padding.calculateBottomPadding()).fillMaxSize()
             when (tab) {
-                Tab.NEWS -> HomeScreen(viewModel, modifier) { openId = it }
+                Tab.NEWS -> HomeScreen(viewModel, modifier, regionRequest, { regionRequest = null }) { openId = it }
+                Tab.MAP -> MapScreen(viewModel, modifier, onOpen = { openId = it }) { regionRequest = it; tab = Tab.NEWS }
                 Tab.SEARCH -> SearchScreen(viewModel, modifier) { openId = it }
                 Tab.SAVED -> SavedScreen(viewModel, modifier) { openId = it }
                 Tab.SETTINGS -> SettingsScreen(viewModel, modifier)

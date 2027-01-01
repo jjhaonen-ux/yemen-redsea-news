@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +38,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(viewModel: NewsViewModel, modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
+fun HomeScreen(
+    viewModel: NewsViewModel,
+    modifier: Modifier = Modifier,
+    regionRequest: String? = null,
+    onRequestHandled: () -> Unit = {},
+    onOpen: (String) -> Unit,
+) {
     val articles by viewModel.articles.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -48,6 +55,14 @@ fun HomeScreen(viewModel: NewsViewModel, modifier: Modifier = Modifier, onOpen: 
     val scope = rememberCoroutineScope()
     val shown = remember(articles, filter, region, settings) {
         applyFilter(articles, filter, region, settings.favoriteRegions, settings.favoriteSources)
+    }
+    // The map asks for one region's list.
+    LaunchedEffect(regionRequest) {
+        if (regionRequest != null) {
+            region = regionRequest
+            list.scrollToItem(0)
+            onRequestHandled()
+        }
     }
     val toTop = { scope.launch { list.scrollToItem(0) }; Unit }
 

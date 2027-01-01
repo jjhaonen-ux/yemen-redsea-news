@@ -17,3 +17,5 @@
 5. أضف سرّين بزر New repository secret، والقيمة هي محتوى الملف كاملاً:
    - `GOOGLE_SERVICES_JSON` (ملف الخطوة 2)
    - `FIREBASE_SERVICE_ACCOUNT` (ملف الخطوة 3)
+
+- خريطة المحافظات: geoBoundaries YEM ADM1 (Natural Earth، ملكية عامة). حدود المناطق البحرية تقريبية.
