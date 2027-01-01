@@ -15,8 +15,8 @@ android {
         applicationId = "com.jjhaonen.yemennews"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.4.0"
+        versionCode = 4
+        versionName = "0.5.0"
         resourceConfigurations += listOf("ar", "en")
         buildConfigField("String", "FEED_URL", "\"https://jjhaonen-ux.github.io/yemen-redsea-news/feed.json\"")
     }
@@ -56,4 +56,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.glance:glance-appwidget:1.1.1")
 }

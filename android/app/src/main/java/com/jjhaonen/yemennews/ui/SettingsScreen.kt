@@ -18,6 +18,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import com.jjhaonen.yemennews.alerts.Alerts
+import com.jjhaonen.yemennews.data.Settings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -70,6 +74,7 @@ fun SettingsScreen(viewModel: NewsViewModel, modifier: Modifier = Modifier) {
                     )
                 }
             }
+            AlertSettings(settings) { viewModel.updateSettings(it) }
             Text("مصادري المفضلة", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 sources.forEach { source ->
@@ -81,5 +86,41 @@ fun SettingsScreen(viewModel: NewsViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlertSettings(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+    val context = LocalContext.current
+    Text("التنبيهات", style = MaterialTheme.typography.titleMedium)
+    if (!Alerts.configured(context)) {
+        Text("التنبيهات الفورية غير مفعّلة في هذه النسخة (ينقصها إعداد Firebase).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    ToggleRow("تنبيهات العاجل", settings.alerts) { on -> update { it.copy(alerts = on) } }
+    if (settings.alerts) {
+        ToggleRow("محافظاتي المفضلة فقط", settings.favoritesOnly) { on -> update { it.copy(favoritesOnly = on) } }
+        ToggleRow("ساعات الهدوء (تنبيه بدون صوت)", settings.quietHours) { on -> update { it.copy(quietHours = on) } }
+        if (settings.quietHours) {
+            HourRow("من الساعة", settings.quietFrom) { hour -> update { it.copy(quietFrom = hour) } }
+            HourRow("إلى الساعة", settings.quietTo) { hour -> update { it.copy(quietTo = hour) } }
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked, onChange)
+    }
+}
+
+@Composable
+private fun HourRow(label: String, hour: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        TextButton({ onChange((hour + 23) % 24) }) { Text("−") }
+        Text("%02d:00".format(hour))
+        TextButton({ onChange((hour + 1) % 24) }) { Text("+") }
     }
 }

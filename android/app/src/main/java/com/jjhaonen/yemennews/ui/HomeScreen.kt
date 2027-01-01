@@ -107,6 +107,7 @@ fun HomeScreen(
             color = if (sync.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
+        NoticeBanners(viewModel)
         PullToRefreshBox(isRefreshing = sync.loading, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = list,

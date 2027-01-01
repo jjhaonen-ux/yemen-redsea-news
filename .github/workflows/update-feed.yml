@@ -46,7 +46,7 @@ jobs:
         run: python backend/fcm_sender.py --out site/docs ${{ inputs.test_push && '--test' || '' }}
       - name: Publish (single-commit "feed" branch, so history does not grow)
         run: |
-          [ -f site/docs/version.json ] || echo '{"versionCode":0,"versionName":"","apkUrl":""}' > site/docs/version.json
+          curl -sfL "https://github.com/${{ github.repository }}/releases/latest/download/version.json" -o site/docs/version.json || echo '{"versionCode":0,"versionName":"","apkUrl":""}' > site/docs/version.json
           touch site/.nojekyll
           cd site
           git init -q -b feed

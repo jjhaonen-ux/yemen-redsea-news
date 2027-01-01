@@ -36,7 +36,7 @@ def init():
 
 def message(messaging, a, cond):
     data = {"id": a["id"], "title": a["title"], "source": a["source"], "url": a["url"],
-            "region_id": a["region_id"], "region_name": a["region_name"],
+            "region_id": a["region_id"], "region_name": a["region_name"], "published_at": a.get("published_at", ""),
             "channel": "sea" if a["region_id"] in SEA else "front"}
     return messaging.Message(data={k: str(v)[:500] for k, v in data.items()}, condition=cond,
                              android=messaging.AndroidConfig(priority="high", ttl=dt.timedelta(hours=2)))

@@ -57,6 +57,9 @@ interface FeedDao {
     @Query("SELECT * FROM region_stats ORDER BY count DESC")
     fun stats(): Flow<List<RegionStatEntity>>
 
+    @Query("SELECT COUNT(*) FROM articles WHERE id = :id")
+    suspend fun count(id: String): Int
+
     @Upsert
     suspend fun upsert(items: List<ArticleEntity>)
 

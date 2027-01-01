@@ -9,6 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,11 +28,18 @@ enum class Tab(val label: String, val icon: Int) {
 }
 
 @Composable
-fun AppRoot(viewModel: NewsViewModel) {
+fun AppRoot(viewModel: NewsViewModel, openRequest: String? = null, onRequestHandled: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(Tab.NEWS) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var regionRequest by rememberSaveable { mutableStateOf<String?>(null) }
     val holder = rememberSaveableStateHolder()
+
+    LaunchedEffect(openRequest) {
+        if (openRequest != null) {
+            openId = openRequest
+            onRequestHandled()
+        }
+    }
 
     val id = openId
     if (id != null) {

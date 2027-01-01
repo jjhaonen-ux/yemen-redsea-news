@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jjhaonen.yemennews.data.FeedRepository
 import com.jjhaonen.yemennews.data.Settings
 import com.jjhaonen.yemennews.data.SettingsStore
+import com.jjhaonen.yemennews.data.Update
 import com.jjhaonen.yemennews.domain.Article
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +24,11 @@ class NewsViewModel(private val repository: FeedRepository, private val store: S
     private val _sync = MutableStateFlow(SyncState(lastSync = repository.lastSync))
     val sync = _sync.asStateFlow()
 
+    private val _update = MutableStateFlow<Update?>(null)
+    val update = _update.asStateFlow()
+
     init {
+        viewModelScope.launch { _update.value = repository.newerVersion() }
         refresh()
     }
 

@@ -45,6 +45,9 @@ data class ArticleDto(
     @SerialName("related_sources") val related: List<RelatedSource> = emptyList(),
 )
 
+@Serializable
+data class Update(val versionCode: Int = 0, val versionName: String = "", val apkUrl: String = "")
+
 private val json = Json { ignoreUnknownKeys = true }
 
 private fun parseTime(value: String): Long = runCatching {
@@ -76,7 +79,7 @@ private fun Article.toFavorite() = FavoriteEntity(
     json.encodeToString(related), System.currentTimeMillis(),
 )
 
-class FeedRepository(context: Context, database: AppDatabase) {
+class FeedRepository(context: Context, database: AppDatabase, private val onChanged: suspend () -> Unit = {}) {
     private val dao = database.feedDao()
     private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
     private val client = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
@@ -88,6 +91,38 @@ class FeedRepository(context: Context, database: AppDatabase) {
 
     suspend fun setFavorite(article: Article, saved: Boolean) = withContext(Dispatchers.IO) {
         if (saved) dao.addFavorite(article.toFavorite()) else dao.removeFavorite(article.id)
+    }
+
+    /** The published release, only if it is newer and hosted in this project's releases. */
+    suspend fun newerVersion(): Update? = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = BuildConfig.FEED_URL.replace("feed.json", "version.json")
+            client.newCall(Request.Builder().url(url).build()).execute().use {
+                json.decodeFromString<Update>(it.body!!.string())
+            }
+        }.getOrNull()?.takeIf {
+            it.versionCode > BuildConfig.VERSION_CODE &&
+                it.apkUrl.startsWith("https://github.com/jjhaonen-ux/yemen-redsea-news/releases/")
+        }
+    }
+
+    /** A minimal copy from a push message; the next sync replaces it with the full one. */
+    suspend fun addFromAlert(data: Map<String, String>) = withContext(Dispatchers.IO) {
+        val id = data["id"].orEmpty()
+        if (dao.count(id) == 0) {
+            val region = data["region_id"].orEmpty()
+            dao.upsert(
+                listOf(
+                    ArticleEntity(
+                        id, data["title"].orEmpty(), "", data["source"].orEmpty(), data["url"].orEmpty(), "",
+                        parseTime(data["published_at"].orEmpty()).takeIf { it > 0 } ?: System.currentTimeMillis(),
+                        region, data["region_name"].orEmpty(), "", true, "[]",
+                    ),
+                ),
+            )
+            prefs.edit().remove("etag").apply()
+            onChanged()
+        }
     }
 
     val lastSync: Long get() = prefs.getLong("last_sync", 0L)
@@ -107,6 +142,7 @@ class FeedRepository(context: Context, database: AppDatabase) {
                         feed.stats.map { RegionStatEntity(it.key, it.value) },
                     )
                     prefs.edit().putString("etag", response.header("ETag")).apply()
+                    onChanged()
                 }
                 prefs.edit().putLong("last_sync", System.currentTimeMillis()).apply()
                 true
