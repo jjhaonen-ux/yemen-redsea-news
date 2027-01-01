@@ -32,7 +32,7 @@ jobs:
             echo "DEBUG_KEYSTORE=$RUNNER_TEMP/debug.p12" >> "$GITHUB_ENV"
           fi
       - name: Build
-        run: gradle -p android assembleDebug --no-daemon
+        run: gradle -p android testDebugUnitTest assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
@@ -48,7 +48,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          script: ./ci/emulator-smoke.sh
+          script: bash ci/emulator-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
