@@ -3,6 +3,9 @@ package com.jjhaonen.yemennews.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jjhaonen.yemennews.data.FeedRepository
+import com.jjhaonen.yemennews.data.Settings
+import com.jjhaonen.yemennews.data.SettingsStore
+import com.jjhaonen.yemennews.domain.Article
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,9 +14,11 @@ import kotlinx.coroutines.launch
 
 data class SyncState(val loading: Boolean = false, val failed: Boolean = false, val lastSync: Long = 0L)
 
-class HomeViewModel(private val repository: FeedRepository) : ViewModel() {
+class NewsViewModel(private val repository: FeedRepository, private val store: SettingsStore) : ViewModel() {
     val articles = repository.articles.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val favorites = repository.favorites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val stats = repository.stats.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val settings = store.settings
 
     private val _sync = MutableStateFlow(SyncState(lastSync = repository.lastSync))
     val sync = _sync.asStateFlow()
@@ -30,4 +35,10 @@ class HomeViewModel(private val repository: FeedRepository) : ViewModel() {
             _sync.value = SyncState(failed = !ok, lastSync = repository.lastSync)
         }
     }
+
+    fun setFavorite(article: Article, saved: Boolean) {
+        viewModelScope.launch { repository.setFavorite(article, saved) }
+    }
+
+    fun updateSettings(change: (Settings) -> Settings) = store.update(change)
 }

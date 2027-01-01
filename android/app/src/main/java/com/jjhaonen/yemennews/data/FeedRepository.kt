@@ -1,6 +1,7 @@
 package com.jjhaonen.yemennews.data
 
 import android.content.Context
+import android.util.Log
 import com.jjhaonen.yemennews.BuildConfig
 import com.jjhaonen.yemennews.domain.Article
 import com.jjhaonen.yemennews.domain.RegionStat
@@ -65,6 +66,16 @@ private fun ArticleEntity.toDomain() = Article(
     related(relatedJson),
 )
 
+private fun FavoriteEntity.toDomain() = Article(
+    id, title, summary, source, url, image, publishedAt, regionId, regionName, category, breaking,
+    related(relatedJson),
+)
+
+private fun Article.toFavorite() = FavoriteEntity(
+    id, title, summary, source, url, image, publishedAt, regionId, regionName, category, breaking,
+    json.encodeToString(related), System.currentTimeMillis(),
+)
+
 class FeedRepository(context: Context, database: AppDatabase) {
     private val dao = database.feedDao()
     private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
@@ -72,6 +83,12 @@ class FeedRepository(context: Context, database: AppDatabase) {
 
     val articles: Flow<List<Article>> = dao.articles().map { list -> list.map { it.toDomain() } }
     val stats: Flow<List<RegionStat>> = dao.stats().map { list -> list.map { RegionStat(it.regionId, it.count) } }
+
+    val favorites: Flow<List<Article>> = dao.favorites().map { list -> list.map { it.toDomain() } }
+
+    suspend fun setFavorite(article: Article, saved: Boolean) = withContext(Dispatchers.IO) {
+        if (saved) dao.addFavorite(article.toFavorite()) else dao.removeFavorite(article.id)
+    }
 
     val lastSync: Long get() = prefs.getLong("last_sync", 0L)
 
@@ -95,8 +112,10 @@ class FeedRepository(context: Context, database: AppDatabase) {
                 true
             }
         } catch (e: IOException) {
+            Log.w("Feed", "refresh failed", e)
             false
         } catch (e: IllegalArgumentException) {
+            Log.w("Feed", "bad feed", e)
             false // malformed JSON
         }
     }
