@@ -1,0 +1,120 @@
+{
+ "updated_at": "2027-01-02T16:24:32Z",
+ "articles": 250,
+ "sources": [
+  {
+   "id": "almasdar",
+   "name": "المصدر أونلاين",
+   "ok": false,
+   "items": 0,
+   "error": "HTTPError: HTTP Error 403: Forbidden",
+   "ms": 162
+  },
+  {
+   "id": "belqees",
+   "name": "قناة بلقيس",
+   "ok": true,
+   "items": 50,
+   "ms": 1966
+  },
+  {
+   "id": "yemenshabab",
+   "name": "يمن شباب",
+   "ok": true,
+   "items": 149,
+   "ms": 358
+  },
+  {
+   "id": "2dec",
+   "name": "وكالة 2 ديسمبر",
+   "ok": true,
+   "items": 50,
+   "ms": 590
+  },
+  {
+   "id": "adentime",
+   "name": "عدن تايم",
+   "ok": true,
+   "items": 25,
+   "ms": 498
+  },
+  {
+   "id": "sahwa",
+   "name": "الصحوة نت",
+   "ok": true,
+   "items": 10,
+   "ms": 245
+  },
+  {
+   "id": "alharf28",
+   "name": "الحرف 28",
+   "ok": true,
+   "items": 45,
+   "ms": 539
+  },
+  {
+   "id": "newsyemen",
+   "name": "نيوزيمن",
+   "ok": true,
+   "items": 50,
+   "ms": 1171
+  },
+  {
+   "id": "yemenfuture",
+   "name": "يمن فيوتشر",
+   "ok": true,
+   "items": 55,
+   "ms": 457
+  },
+  {
+   "id": "mandab",
+   "name": "مندب برس",
+   "ok": true,
+   "items": 20,
+   "ms": 388
+  },
+  {
+   "id": "bbc",
+   "name": "BBC عربي",
+   "ok": true,
+   "items": 24,
+   "ms": 225
+  },
+  {
+   "id": "aa",
+   "name": "الأناضول",
+   "ok": true,
+   "items": 18,
+   "ms": 3286
+  },
+  {
+   "id": "gnews_redsea",
+   "name": "أخبار Google",
+   "ok": true,
+   "items": 100,
+   "ms": 604
+  },
+  {
+   "id": "gnews_yemen",
+   "name": "أخبار Google",
+   "ok": true,
+   "items": 100,
+   "ms": 684
+  },
+  {
+   "id": "gdelt",
+   "name": "GDELT",
+   "ok": false,
+   "items": 0,
+   "error": "HTTPError: HTTP Error 429: Too Many Requests",
+   "ms": 12050
+  },
+  {
+   "id": "reliefweb",
+   "name": "ReliefWeb",
+   "ok": true,
+   "items": 20,
+   "ms": 404
+  }
+ ]
+}
